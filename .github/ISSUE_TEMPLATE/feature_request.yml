@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something Tailcove for VS Code should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem you ran into, in your own words. What you'd like to see in the editor, and when.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you picture it working. Rough is fine.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?

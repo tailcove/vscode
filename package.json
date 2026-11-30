@@ -1,0 +1,195 @@
+{
+  "name": "tailcove",
+  "displayName": "Tailcove",
+  "description": "Production errors next to the code that raised them",
+  "version": "0.1.0",
+  "publisher": "tailcove",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "homepage": "https://tailcove.dev/docs/editor",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tailcove/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/tailcove/vscode/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "tailcove",
+    "errors",
+    "exceptions",
+    "logs",
+    "monitoring",
+    "observability",
+    "production",
+    "issues"
+  ],
+  "galleryBanner": {
+    "color": "#14161c",
+    "theme": "dark"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "File paths are matched against your git repository, so files outside a local folder show nothing."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "tailcove.signIn",
+        "title": "Sign In",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.signOut",
+        "title": "Sign Out",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.chooseSource",
+        "title": "Choose Source",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.refresh",
+        "title": "Refresh",
+        "category": "Tailcove",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "tailcove.openIssue",
+        "title": "Open Issue",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.showFileHotspots",
+        "title": "Show Hotspots in This File",
+        "category": "Tailcove"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "tailcove.openIssue",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.signOut",
+          "when": "tailcove.signedIn"
+        },
+        {
+          "command": "tailcove.chooseSource",
+          "when": "tailcove.signedIn"
+        },
+        {
+          "command": "tailcove.refresh",
+          "when": "tailcove.signedIn"
+        },
+        {
+          "command": "tailcove.showFileHotspots",
+          "when": "tailcove.signedIn && editorIsOpen"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Tailcove",
+      "properties": {
+        "tailcove.apiUrl": {
+          "type": "string",
+          "default": "https://tailcove.dev/api/v1",
+          "markdownDescription": "Base URL of the Tailcove API. Change it only for a self-hosted or local Tailcove, for example `http://localhost/api/v1`. You're signed in separately for each server.",
+          "scope": "application",
+          "order": 0
+        },
+        "tailcove.source": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The source to show errors from, by id (`src_\u2026`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
+          "scope": "resource",
+          "order": 1
+        },
+        "tailcove.days": {
+          "type": "integer",
+          "default": 7,
+          "minimum": 1,
+          "maximum": 30,
+          "description": "How many days of errors to show, from 1 to 30.",
+          "order": 2
+        },
+        "tailcove.refreshMinutes": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "description": "How often to fetch new counts from Tailcove, in minutes. The lowest is 1.",
+          "order": 3
+        },
+        "tailcove.showInlineText": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the error count and the top issue at the end of the line. The gutter mark and the hover stay either way.",
+          "order": 4
+        },
+        "tailcove.minOccurrences": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "description": "Hide lines with fewer errors than this in the chosen window.",
+          "order": 5
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "tailcove.inlineForeground",
+        "description": "Text color of the error note at the end of a line.",
+        "defaults": {
+          "dark": "editorWarning.foreground",
+          "light": "editorWarning.foreground",
+          "highContrast": "editorWarning.foreground",
+          "highContrastLight": "editorWarning.foreground"
+        }
+      },
+      {
+        "id": "tailcove.overviewRuler",
+        "description": "Mark in the scroll bar for a line with errors.",
+        "defaults": {
+          "dark": "editorOverviewRuler.warningForeground",
+          "light": "editorOverviewRuler.warningForeground",
+          "highContrast": "editorOverviewRuler.warningForeground",
+          "highContrastLight": "editorOverviewRuler.warningForeground"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs --production",
+    "watch": "node scripts/build.mjs --watch",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "pretest": "tsc -p tsconfig.test.json",
+    "test": "node --test out/test/*.test.js",
+    "package": "vsce package --out tailcove.vsix",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.85.0",
+    "@vscode/vsce": "3.9.2",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

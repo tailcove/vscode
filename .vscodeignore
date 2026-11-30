@@ -1,0 +1,9 @@
+**
+!dist/extension.js
+!media/icon.png
+!media/gutter-dark.svg
+!media/gutter-light.svg
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
