@@ -7,13 +7,14 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      # Set as repository secrets. Open VSX is skipped while OVSX_PAT isn't set.
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      # The Marketplace signs in with the workflow's OIDC token (a Trusted Publishing policy on the tailcove
+      # publisher names this repo and this file), so it needs no secret. Open VSX is skipped while OVSX_PAT isn't set.
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - name: Refuse a run that is not on a tag
@@ -41,7 +42,7 @@ jobs:
       - run: npx vsce package --out "tailcove-${VERSION}.vsix"
 
       - name: Publish to the Visual Studio Marketplace
-        run: npx @vscode/vsce publish --packagePath "tailcove-${VERSION}.vsix" -p "$VSCE_PAT"
+        run: npx @vscode/vsce publish --packagePath "tailcove-${VERSION}.vsix" --oidc
 
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' }}
