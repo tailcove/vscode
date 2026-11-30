@@ -24,8 +24,17 @@ file the marks follow the lines they're on, and the hover says so.
 
 ## Install
 
-Search for "Tailcove" in the Extensions view once it's published on the Visual Studio Marketplace and Open VSX. Until
-then you can build it yourself:
+Search for "Tailcove" in the Extensions view, or install it from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=tailcove.tailcove). From a terminal:
+
+```sh
+code --install-extension tailcove.tailcove
+```
+
+Cursor, VSCodium and other editors built on VS Code get it from
+[Open VSX](https://open-vsx.org/extension/tailcove/tailcove). It needs VS Code 1.85 or newer.
+
+To build it yourself instead:
 
 ```sh
 npm ci
