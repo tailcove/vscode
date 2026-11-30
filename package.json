@@ -119,7 +119,7 @@
         "tailcove.source": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The source to show errors from, by id (`src_\u2026`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
+          "markdownDescription": "The source to show errors from, by id (`src_…`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
           "scope": "resource",
           "order": 1
         },
@@ -188,7 +188,7 @@
   "devDependencies": {
     "@types/node": "20.19.43",
     "@types/vscode": "1.85.0",
-    "@vscode/vsce": "3.9.2",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3"
   }
