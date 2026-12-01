@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+- A Tailcove view in the activity bar lists the files and lines with errors, busiest first. Click a line to open it.
+- Files with errors get a count badge in the Explorer, and folders get the total of what's under them.
+- The source is picked from your folder's git remote when exactly one source's repository matches it.
+- When the errors' paths don't match your folder, the extension says so once, with an example path and a button to
+  the source's Code links card.
+- A Get started walkthrough on the Welcome page.
+- Marked lines of open files show as warnings in the Problems panel (`tailcove.showProblems`).
+- A count above each function with errors (`tailcove.showCodeLens`).
+- The hover shows the latest message and the stack trace through your code, with links to open the frames, show recent
+  logs in a side document and copy the error details.
+- Compare With Another Source shows two sources side by side, for example staging and production. The status bar item
+  now opens a short menu.
+- Marks are placed against the deployed commit when Tailcove knows it and your clone has it, so they land on the right
+  line after code above them moved.
+- Allow Resolving From the Editor signs in for a token that may resolve and ignore issues, from the hover or the
+  Hotspots view, with Undo.
+- Live updates over a WebSocket where the editor supports one (`tailcove.liveUpdates`); polling stays as the fallback.
+
 ## 0.1.0
 
 First release.
