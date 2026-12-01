@@ -148,8 +148,8 @@ describe('sources', () => {
     const sources = await api.listSources('tok');
 
     assert.deepEqual(sources, [
-      { id: 'src_01', name: 'Checkout API', platform: 'laravel' },
-      { id: 'src_02', name: 'Web', platform: null },
+      { id: 'src_01', name: 'Checkout API', platform: 'laravel', environment: null, repository: null },
+      { id: 'src_02', name: 'Web', platform: null, environment: null, repository: null },
     ]);
     assert.equal(requests[0]?.url, 'https://tailcove.dev/api/v1/sources');
     assert.equal(requests[0]?.init.method, 'GET');
@@ -305,6 +305,9 @@ describe('parsing helpers', () => {
       occurrences: 2,
       lastSeen: '',
       issues: [{ id: 'iss_1', title: 'Untitled issue', occurrences: 2, lastSeen: '', url: 'https://tailcove.dev/x' }],
+      commit: null,
     });
+    assert.deepEqual(result.unmatched, { count: 0, examples: [] });
+    assert.equal(result.codeLinksUrl, null);
   });
 });

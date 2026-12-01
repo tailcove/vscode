@@ -13,6 +13,7 @@ function spot(line: number | null, occurrences: number, title = `issue ${line}`)
     occurrences,
     lastSeen: '2026-11-30T00:00:00Z',
     issues: [{ id: `iss_${title}`, title, occurrences, lastSeen: '2026-11-30T00:00:00Z', url: 'https://tailcove.dev/i' }],
+    commit: null,
   };
 }
 

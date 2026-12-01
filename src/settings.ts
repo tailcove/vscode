@@ -7,6 +7,9 @@ export interface Settings {
   refreshMinutes: number;
   showInlineText: boolean;
   minOccurrences: number;
+  showProblems: boolean;
+  showCodeLens: boolean;
+  liveUpdates: boolean;
 }
 
 export const DEFAULT_API_URL = 'https://tailcove.dev/api/v1';
@@ -19,6 +22,9 @@ export function readSettings(get: (key: string) => unknown): Settings {
   const refreshMinutes = get('refreshMinutes');
   const showInlineText = get('showInlineText');
   const minOccurrences = get('minOccurrences');
+  const showProblems = get('showProblems');
+  const showCodeLens = get('showCodeLens');
+  const liveUpdates = get('liveUpdates');
 
   return {
     apiUrl: typeof apiUrl === 'string' && isHttpUrl(apiUrl) ? normalizeApiUrl(apiUrl) : DEFAULT_API_URL,
@@ -27,6 +33,9 @@ export function readSettings(get: (key: string) => unknown): Settings {
     refreshMinutes: typeof refreshMinutes === 'number' && Number.isFinite(refreshMinutes) ? Math.max(1, refreshMinutes) : 5,
     showInlineText: typeof showInlineText === 'boolean' ? showInlineText : true,
     minOccurrences: typeof minOccurrences === 'number' && Number.isFinite(minOccurrences) ? Math.max(1, Math.floor(minOccurrences)) : 1,
+    showProblems: typeof showProblems === 'boolean' ? showProblems : true,
+    showCodeLens: typeof showCodeLens === 'boolean' ? showCodeLens : true,
+    liveUpdates: typeof liveUpdates === 'boolean' ? liveUpdates : true,
   };
 }
 

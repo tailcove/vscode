@@ -2,7 +2,7 @@
   "name": "tailcove",
   "displayName": "Tailcove",
   "description": "Production errors next to the code that raised them",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "tailcove",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -56,6 +56,11 @@
         "category": "Tailcove"
       },
       {
+        "command": "tailcove.allowWrite",
+        "title": "Allow Resolving From the Editor",
+        "category": "Tailcove"
+      },
+      {
         "command": "tailcove.signOut",
         "title": "Sign Out",
         "category": "Tailcove"
@@ -63,13 +68,25 @@
       {
         "command": "tailcove.chooseSource",
         "title": "Choose Source",
-        "category": "Tailcove"
+        "category": "Tailcove",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "tailcove.compareSource",
+        "title": "Compare With Another Source",
+        "category": "Tailcove",
+        "icon": "$(split-horizontal)"
       },
       {
         "command": "tailcove.refresh",
         "title": "Refresh",
         "category": "Tailcove",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "tailcove.menu",
+        "title": "Show Menu",
+        "category": "Tailcove"
       },
       {
         "command": "tailcove.openIssue",
@@ -80,6 +97,48 @@
         "command": "tailcove.showFileHotspots",
         "title": "Show Hotspots in This File",
         "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.showHotspotsInRange",
+        "title": "Show Hotspots in This Function",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.openHotspot",
+        "title": "Open Hotspot",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.openFrame",
+        "title": "Open Stack Frame",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.openCodeLinks",
+        "title": "Fix Paths on the Code Links Card",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.showIssueLogs",
+        "title": "Show Recent Logs",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.copyIssueDetails",
+        "title": "Copy Error Details",
+        "category": "Tailcove"
+      },
+      {
+        "command": "tailcove.resolveIssue",
+        "title": "Resolve Issue",
+        "category": "Tailcove",
+        "icon": "$(check)"
+      },
+      {
+        "command": "tailcove.ignoreIssue",
+        "title": "Ignore Issue",
+        "category": "Tailcove",
+        "icon": "$(mute)"
       }
     ],
     "menus": {
@@ -89,20 +148,103 @@
           "when": "false"
         },
         {
+          "command": "tailcove.showHotspotsInRange",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.openHotspot",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.openFrame",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.showIssueLogs",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.copyIssueDetails",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.resolveIssue",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.ignoreIssue",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.menu",
+          "when": "false"
+        },
+        {
           "command": "tailcove.signOut",
           "when": "tailcove.signedIn"
+        },
+        {
+          "command": "tailcove.allowWrite",
+          "when": "tailcove.signedIn && !tailcove.canWrite"
         },
         {
           "command": "tailcove.chooseSource",
           "when": "tailcove.signedIn"
         },
         {
+          "command": "tailcove.compareSource",
+          "when": "tailcove.signedIn && tailcove.hasSource"
+        },
+        {
           "command": "tailcove.refresh",
           "when": "tailcove.signedIn"
         },
         {
+          "command": "tailcove.openCodeLinks",
+          "when": "tailcove.signedIn && tailcove.hasSource"
+        },
+        {
           "command": "tailcove.showFileHotspots",
           "when": "tailcove.signedIn && editorIsOpen"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "tailcove.refresh",
+          "when": "view == tailcove.hotspots && tailcove.signedIn",
+          "group": "navigation@1"
+        },
+        {
+          "command": "tailcove.chooseSource",
+          "when": "view == tailcove.hotspots && tailcove.signedIn",
+          "group": "navigation@2"
+        },
+        {
+          "command": "tailcove.compareSource",
+          "when": "view == tailcove.hotspots && tailcove.hasSource",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "tailcove.resolveIssue",
+          "when": "view == tailcove.hotspots && viewItem == tailcove.line && tailcove.canWrite",
+          "group": "inline@1"
+        },
+        {
+          "command": "tailcove.ignoreIssue",
+          "when": "view == tailcove.hotspots && viewItem == tailcove.line && tailcove.canWrite",
+          "group": "inline@2"
+        },
+        {
+          "command": "tailcove.resolveIssue",
+          "when": "view == tailcove.hotspots && viewItem == tailcove.line && tailcove.canWrite",
+          "group": "1_change@1"
+        },
+        {
+          "command": "tailcove.ignoreIssue",
+          "when": "view == tailcove.hotspots && viewItem == tailcove.line && tailcove.canWrite",
+          "group": "1_change@2"
         }
       ]
     },
@@ -119,7 +261,7 @@
         "tailcove.source": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The source to show errors from, by id (`src_…`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
+          "markdownDescription": "The source to show errors from, by id (`src_\u2026`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
           "scope": "resource",
           "order": 1
         },
@@ -150,6 +292,24 @@
           "minimum": 1,
           "description": "Hide lines with fewer errors than this in the chosen window.",
           "order": 5
+        },
+        "tailcove.showProblems": {
+          "type": "boolean",
+          "default": true,
+          "description": "List the marked lines of open files in the Problems panel as warnings, so F8 jumps between them.",
+          "order": 6
+        },
+        "tailcove.showCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the error count above each function that holds marked lines.",
+          "order": 7
+        },
+        "tailcove.liveUpdates": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Keep a WebSocket open to Tailcove so new errors show up within seconds. Turned off, or when the editor can't open one, the counts refresh every `tailcove.refreshMinutes`.",
+          "order": 8
         }
       }
     },
@@ -173,6 +333,107 @@
           "highContrast": "editorOverviewRuler.warningForeground",
           "highContrastLight": "editorOverviewRuler.warningForeground"
         }
+      },
+      {
+        "id": "tailcove.explorerForeground",
+        "description": "Color of a file with errors and its count badge in the explorer.",
+        "defaults": {
+          "dark": "list.warningForeground",
+          "light": "list.warningForeground",
+          "highContrast": "list.warningForeground",
+          "highContrastLight": "list.warningForeground"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tailcove",
+          "title": "Tailcove",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "tailcove": [
+        {
+          "id": "tailcove.hotspots",
+          "name": "Hotspots",
+          "icon": "media/activity.svg",
+          "contextualTitle": "Tailcove"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "tailcove.hotspots",
+        "when": "!tailcove.signedIn",
+        "contents": "Sign in to see which lines of your code fail in production, busiest first.\n[Sign In](command:tailcove.signIn)\nThe token only reads. [How it works](https://tailcove.dev/docs/editor)"
+      },
+      {
+        "view": "tailcove.hotspots",
+        "when": "tailcove.signedIn && !tailcove.hasSource",
+        "contents": "Pick the Tailcove source whose errors this folder should show.\n[Choose Source](command:tailcove.chooseSource)"
+      },
+      {
+        "view": "tailcove.hotspots",
+        "when": "tailcove.signedIn && tailcove.hasSource && !tailcove.hasErrors && !tailcove.pathMismatch",
+        "contents": "No open errors with a line in your code for this source in the chosen window. New errors show up here on the next refresh.\n[Refresh](command:tailcove.refresh)"
+      },
+      {
+        "view": "tailcove.hotspots",
+        "when": "tailcove.signedIn && tailcove.hasSource && tailcove.pathMismatch",
+        "contents": "Tailcove has errors for this source, but their paths don't match this folder. Add the part before your repository's path as a prefix on the source's Code links card.\n[Open Code links](command:tailcove.openCodeLinks)"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get started with Tailcove",
+        "description": "See production errors next to the lines that raised them.",
+        "steps": [
+          {
+            "id": "signIn",
+            "title": "Sign in",
+            "description": "Approve a short code in the browser. The token only reads unless you allow resolving later.\n[Sign In](command:tailcove.signIn)",
+            "media": {
+              "markdown": "media/walkthrough/sign-in.md"
+            },
+            "completionEvents": [
+              "onContext:tailcove.signedIn"
+            ]
+          },
+          {
+            "id": "chooseSource",
+            "title": "Pick the source for this folder",
+            "description": "If a source's repository matches this folder's git remote it's picked for you. Otherwise choose one.\n[Choose Source](command:tailcove.chooseSource)",
+            "media": {
+              "markdown": "media/walkthrough/choose-source.md"
+            },
+            "completionEvents": [
+              "onContext:tailcove.hasSource"
+            ]
+          },
+          {
+            "id": "openHotspots",
+            "title": "Open a file with errors",
+            "description": "The Hotspots view lists the files and lines that failed, busiest first. Click one to jump to it.\n[Open Hotspots](command:tailcove.hotspots.focus)",
+            "media": {
+              "markdown": "media/walkthrough/hotspots.md"
+            },
+            "completionEvents": [
+              "onView:tailcove.hotspots"
+            ]
+          },
+          {
+            "id": "fixPaths",
+            "title": "Marks missing? Check the paths",
+            "description": "Your stack traces carry the server's paths. If they don't match your repository, add the part before it as a prefix on the source's Code links card.\n[Open Code links](command:tailcove.openCodeLinks)",
+            "media": {
+              "markdown": "media/walkthrough/paths.md"
+            }
+          }
+        ]
       }
     ]
   },

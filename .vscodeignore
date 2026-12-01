@@ -3,6 +3,8 @@
 !media/icon.png
 !media/gutter-dark.svg
 !media/gutter-light.svg
+!media/activity.svg
+!media/walkthrough/*.md
 !package.json
 !README.md
 !CHANGELOG.md

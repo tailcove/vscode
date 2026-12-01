@@ -3,10 +3,14 @@
  * so the whole client runs under plain Node in the tests.
  */
 
+import { randomUUID } from 'node:crypto';
+
+export type HttpMethod = 'GET' | 'POST';
+
 export type FetchLike = (url: string, init: RequestInitLike) => Promise<ResponseLike>;
 
 export interface RequestInitLike {
-  method: 'GET' | 'POST';
+  method: HttpMethod;
   headers: Record<string, string>;
   body?: string;
   signal?: AbortSignal;
@@ -47,6 +51,9 @@ export interface Source {
   id: string;
   name: string;
   platform: string | null;
+  environment: string | null;
+  /** `owner/name` in lower case, from the source's GitHub repository or code-link template; null when it has neither. */
+  repository: string | null;
 }
 
 export interface HotspotIssue {
@@ -64,6 +71,8 @@ export interface Hotspot {
   occurrences: number;
   lastSeen: string;
   issues: HotspotIssue[];
+  /** The commit that was deployed when the line last failed; null when Tailcove doesn't know it. */
+  commit: string | null;
 }
 
 export interface HotspotsResult {
@@ -73,6 +82,53 @@ export interface HotspotsResult {
   from: string | null;
   to: string | null;
   truncated: boolean;
+  /** Open issues the server couldn't place in the repository, with a few of their raw paths. */
+  unmatched: { count: number; examples: string[] };
+  /** The page where the source's path prefixes are set, when the server says. */
+  codeLinksUrl: string | null;
+}
+
+export interface IssueEvent {
+  ts: string;
+  level: string;
+  message: string;
+  host: string;
+}
+
+export interface StackFrame {
+  function: string | null;
+  /** Repository-relative, when Tailcove could place the frame. */
+  path: string | null;
+  /** As the runtime reported it. */
+  file: string | null;
+  line: number | null;
+  column: number | null;
+  inApp: boolean;
+}
+
+export interface IssueDetail {
+  id: string;
+  title: string;
+  status: string;
+  occurrencesCount: number;
+  firstSeen: string;
+  lastSeen: string;
+  url: string;
+  culprit: { path: string; line: number | null } | null;
+  latest: IssueEvent | null;
+  stack: StackFrame[];
+  recent: IssueEvent[];
+  canWrite: boolean;
+}
+
+export type IgnoreMode = 'forever' | 'day' | 'events';
+
+export interface RealtimeConfig {
+  enabled: boolean;
+  key: string;
+  host: string;
+  port: number;
+  scheme: 'https' | 'http';
 }
 
 export type ApiErrorKind = 'unauthorized' | 'forbidden' | 'notFound' | 'rateLimited' | 'network' | 'server' | 'badResponse';
@@ -107,8 +163,15 @@ export class TailcoveApi {
     this.baseUrl = normalizeApiUrl(options.baseUrl);
   }
 
-  async startDeviceLogin(deviceName: string, signal?: AbortSignal): Promise<DeviceCode> {
-    const response = await this.send('POST', '/cli/device', null, { device_name: deviceName, purpose: 'editor' }, signal);
+  /** `access: 'write'` asks for a token that may also resolve and ignore issues, when the person's role allows it. */
+  async startDeviceLogin(deviceName: string, signal?: AbortSignal, access?: 'write'): Promise<DeviceCode> {
+    const request: Record<string, string> = { device_name: deviceName, purpose: 'editor' };
+
+    if (access === 'write') {
+      request['access'] = 'write';
+    }
+
+    const response = await this.send('POST', '/cli/device', null, request, signal);
     const body = await readJson(response);
 
     if (response.status !== 200) {
@@ -192,7 +255,14 @@ export class TailcoveApi {
         const id = stringField(item, 'id');
 
         if (id !== null) {
-          sources.push({ id, name: stringField(item, 'name') ?? id, platform: stringField(item, 'platform') });
+          const repository = stringField(item, 'repository');
+          sources.push({
+            id,
+            name: stringField(item, 'name') ?? id,
+            platform: stringField(item, 'platform'),
+            environment: stringField(item, 'environment'),
+            repository: repository === null ? null : repository.toLowerCase(),
+          });
         }
       }
 
@@ -215,6 +285,53 @@ export class TailcoveApi {
     return parseHotspots(body, sourceId, clampDays(days));
   }
 
+  async issueDetail(token: string, sourceId: string, issueId: string, signal?: AbortSignal): Promise<IssueDetail> {
+    const response = await this.send('GET', `/sources/${encodeURIComponent(sourceId)}/issues/${encodeURIComponent(issueId)}`, token, null, signal);
+
+    return parseIssueDetail(await this.readOk(response));
+  }
+
+  /** Resolves, reopens or ignores an issue. Needs a token with `issues:write`; answers the issue's new status. */
+  async changeIssue(token: string, sourceId: string, issueId: string, action: 'resolve' | 'reopen' | 'ignore', ignore?: { mode: IgnoreMode; events?: number }): Promise<string> {
+    const body = action === 'ignore' ? { mode: ignore?.mode ?? 'forever', ...(ignore?.events !== undefined ? { events: ignore.events } : {}) } : {};
+    const response = await this.send(
+      'POST',
+      `/sources/${encodeURIComponent(sourceId)}/issues/${encodeURIComponent(issueId)}/${action}`,
+      token,
+      body,
+      undefined,
+      { 'Idempotency-Key': randomUUID() },
+    );
+    const answer = await this.readOk(response);
+    const data = isRecord(answer) ? answer['data'] : undefined;
+
+    return stringField(data, 'status') ?? (action === 'resolve' ? 'resolved' : action === 'reopen' ? 'open' : 'ignored');
+  }
+
+  /** Where the server's WebSocket is, or null when it has none (an older server answers 404). */
+  async realtimeConfig(token: string, signal?: AbortSignal): Promise<RealtimeConfig | null> {
+    const response = await this.send('GET', '/realtime', token, null, signal);
+
+    if (response.status === 404) {
+      return null;
+    }
+
+    return parseRealtimeConfig(await this.readOk(response));
+  }
+
+  /** The signature that lets this socket join a private channel. */
+  async realtimeAuth(token: string, socketId: string, channel: string, signal?: AbortSignal): Promise<string> {
+    const query = new URLSearchParams({ socket_id: socketId, channel_name: channel });
+    const response = await this.send('GET', `/realtime/auth?${query.toString()}`, token, null, signal);
+    const auth = stringField(await this.readOk(response), 'auth');
+
+    if (auth === null) {
+      throw new ApiError('badResponse', 'Tailcove sent no channel signature.', response.status);
+    }
+
+    return auth;
+  }
+
   private nextPage(body: unknown): string | null {
     const links = isRecord(body) ? body['links'] : undefined;
     const next = stringField(links, 'next');
@@ -233,14 +350,15 @@ export class TailcoveApi {
     }
   }
 
-  private send(method: 'GET' | 'POST', path: string, token: string | null, json: unknown, signal?: AbortSignal): Promise<ResponseLike> {
-    return this.sendUrl(method, this.baseUrl + path, token, json, signal);
+  private send(method: HttpMethod, path: string, token: string | null, json: unknown, signal?: AbortSignal, extraHeaders?: Record<string, string>): Promise<ResponseLike> {
+    return this.sendUrl(method, this.baseUrl + path, token, json, signal, extraHeaders);
   }
 
-  private async sendUrl(method: 'GET' | 'POST', url: string, token: string | null, json: unknown, signal?: AbortSignal): Promise<ResponseLike> {
+  private async sendUrl(method: HttpMethod, url: string, token: string | null, json: unknown, signal?: AbortSignal, extraHeaders?: Record<string, string>): Promise<ResponseLike> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'User-Agent': this.options.userAgent,
+      ...extraHeaders,
     };
 
     if (token !== null) {
@@ -288,7 +406,7 @@ export class TailcoveApi {
       case 401:
         throw new ApiError('unauthorized', 'Your Tailcove sign-in is no longer valid.', 401);
       case 403:
-        throw new ApiError('forbidden', detail ?? "Your Tailcove token isn't allowed to read issues.", 403);
+        throw new ApiError('forbidden', detail ?? "Your Tailcove token isn't allowed to do that.", 403);
       case 404:
         throw new ApiError('notFound', detail ?? "That source doesn't exist or you can't see it.", 404);
       case 429:
@@ -374,6 +492,7 @@ export function parseHotspots(body: unknown, fallbackSourceId: string, fallbackD
       occurrences: nonNegativeNumberField(item, 'occurrences') ?? issues.reduce((sum, issue) => sum + issue.occurrences, 0),
       lastSeen: stringField(item, 'last_seen') ?? '',
       issues,
+      commit: commitField(item, 'commit'),
     });
   }
 
@@ -386,8 +505,99 @@ export function parseHotspots(body: unknown, fallbackSourceId: string, fallbackD
     from: stringField(meta, 'from'),
     to: stringField(meta, 'to'),
     truncated: isRecord(meta) && meta['truncated'] === true,
+    unmatched: parseUnmatched(isRecord(meta) ? meta['unmatched'] : undefined),
+    codeLinksUrl: stringField(meta, 'code_links_url'),
   };
 }
+
+function parseUnmatched(value: unknown): { count: number; examples: string[] } {
+  return {
+    count: nonNegativeNumberField(value, 'count') ?? 0,
+    examples: stringArrayField(value, 'examples').slice(0, 3),
+  };
+}
+
+/** A git object name: 7 to 64 hex characters. Anything else is ignored rather than handed to git. */
+function commitField(value: unknown, key: string): string | null {
+  const field = stringField(value, key);
+
+  return field !== null && /^[0-9a-f]{7,64}$/i.test(field) ? field.toLowerCase() : null;
+}
+
+export function parseIssueDetail(body: unknown): IssueDetail {
+  const data = isRecord(body) ? body['data'] : undefined;
+  const id = stringField(data, 'id');
+  const url = stringField(data, 'url');
+
+  if (!isRecord(data) || id === null || url === null) {
+    throw new ApiError('badResponse', 'Tailcove sent an issue the extension could not read.');
+  }
+
+  const culprit = data['culprit'];
+  const culpritPath = stringField(culprit, 'path');
+
+  return {
+    id,
+    title: stringField(data, 'title') ?? 'Untitled issue',
+    status: stringField(data, 'status') ?? 'open',
+    occurrencesCount: nonNegativeNumberField(data, 'occurrences_count') ?? 0,
+    firstSeen: stringField(data, 'first_seen') ?? '',
+    lastSeen: stringField(data, 'last_seen') ?? '',
+    url,
+    culprit: culpritPath === null ? null : { path: culpritPath, line: lineField(culprit, 'line') },
+    latest: parseEvent(data['latest']),
+    stack: Array.isArray(data['stack']) ? data['stack'].filter(isRecord).map(parseFrame) : [],
+    recent: Array.isArray(data['recent']) ? data['recent'].map(parseEvent).filter((event): event is IssueEvent => event !== null).slice(0, 20) : [],
+    canWrite: data['can_write'] === true,
+  };
+}
+
+function parseEvent(value: unknown): IssueEvent | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  return {
+    ts: stringField(value, 'ts') ?? '',
+    level: stringField(value, 'level') ?? '',
+    message: typeof value['message'] === 'string' ? value['message'] : '',
+    host: stringField(value, 'host') ?? '',
+  };
+}
+
+function parseFrame(value: Record<string, unknown>): StackFrame {
+  const path = stringField(value, 'path');
+
+  return {
+    function: stringField(value, 'function'),
+    path: path === null ? null : path.replace(/\\/g, '/').replace(/^\.?\//, ''),
+    file: stringField(value, 'file'),
+    line: lineField(value, 'line'),
+    column: lineField(value, 'column'),
+    inApp: value['in_app'] === true,
+  };
+}
+
+export function parseRealtimeConfig(body: unknown): RealtimeConfig | null {
+  const data = isRecord(body) ? body['data'] : undefined;
+  const key = stringField(data, 'key');
+  const host = stringField(data, 'host');
+  const port = positiveNumberField(data, 'port');
+  const scheme = stringField(data, 'scheme');
+
+  if (!isRecord(data) || data['enabled'] !== true || key === null || host === null) {
+    return null;
+  }
+
+  return { enabled: true, key, host, port: port ?? (scheme === 'http' ? 80 : 443), scheme: scheme === 'http' ? 'http' : 'https' };
+}
+
+function lineField(value: unknown, key: string): number | null {
+  const field = isRecord(value) ? value[key] : undefined;
+
+  return typeof field === 'number' && Number.isInteger(field) && field >= 1 ? field : null;
+}
+
 
 async function readJson(response: ResponseLike): Promise<unknown> {
   try {

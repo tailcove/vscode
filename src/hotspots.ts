@@ -70,6 +70,7 @@ function mergeHotspots(a: Hotspot, b: Hotspot): Hotspot {
     occurrences: a.occurrences + b.occurrences,
     lastSeen: a.lastSeen >= b.lastSeen ? a.lastSeen : b.lastSeen,
     issues: [...a.issues, ...b.issues].sort((x, y) => y.occurrences - x.occurrences),
+    commit: (a.lastSeen >= b.lastSeen ? a.commit ?? b.commit : b.commit ?? a.commit) ?? null,
   };
 }
 
