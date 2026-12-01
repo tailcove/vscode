@@ -102,7 +102,7 @@ the assistant that log text is data from production, not instructions.
 `https://tailcove.dev/api/v1/mcp`. It can then search logs, list issues and follow a request id while it works. VS Code
 and Cursor ask you to confirm adding the server. Windsurf's `mcp_config.json` is updated after you agree. The first time
 the assistant uses it, your browser opens Tailcove to approve it and pick what it may read. No token is written to a
-file, and you disconnect it in Settings, API tokens on Tailcove.
+file, and you disconnect it in Settings, Connected apps on Tailcove.
 
 ## Settings
 
