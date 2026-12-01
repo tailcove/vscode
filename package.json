@@ -61,6 +61,11 @@
         "category": "Tailcove"
       },
       {
+        "command": "tailcove.connectAssistant",
+        "title": "Connect AI Assistant",
+        "category": "Tailcove"
+      },
+      {
         "command": "tailcove.signOut",
         "title": "Sign Out",
         "category": "Tailcove"
@@ -129,6 +134,12 @@
         "category": "Tailcove"
       },
       {
+        "command": "tailcove.fixWithAi",
+        "title": "Fix With AI",
+        "category": "Tailcove",
+        "icon": "$(sparkle)"
+      },
+      {
         "command": "tailcove.resolveIssue",
         "title": "Resolve Issue",
         "category": "Tailcove",
@@ -165,6 +176,10 @@
         },
         {
           "command": "tailcove.copyIssueDetails",
+          "when": "false"
+        },
+        {
+          "command": "tailcove.fixWithAi",
           "when": "false"
         },
         {
@@ -245,6 +260,11 @@
           "command": "tailcove.ignoreIssue",
           "when": "view == tailcove.hotspots && viewItem == tailcove.line && tailcove.canWrite",
           "group": "1_change@2"
+        },
+        {
+          "command": "tailcove.fixWithAi",
+          "when": "view == tailcove.hotspots && viewItem == tailcove.line",
+          "group": "0_ai@1"
         }
       ]
     },
@@ -261,7 +281,7 @@
         "tailcove.source": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The source to show errors from, by id (`src_\u2026`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
+          "markdownDescription": "The source to show errors from, by id (`src_…`) or name. Leave it empty to pick one with **Tailcove: Choose Source**, which is remembered for each workspace folder.",
           "scope": "resource",
           "order": 1
         },

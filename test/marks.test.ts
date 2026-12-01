@@ -28,6 +28,7 @@ const links: IssueLinks = {
   open: (url) => `command:open?${url}`,
   logs: (s, i) => `command:logs?${s}/${i}`,
   copy: (s, i) => `command:copy?${s}/${i}`,
+  fix: (s, i) => `command:fix?${s}/${i}`,
   resolve: null,
   ignore: null,
   frame: (path, line) => `command:frame?${path}:${line}`,
@@ -147,6 +148,7 @@ describe('hover and issue text', () => {
 
     assert.ok(!markdown.includes('](https://evil.example)'));
     assert.ok(markdown.includes('[Recent logs](command:logs?src_a/iss_01)'));
+    assert.ok(markdown.includes('[Fix with AI](command:fix?src_a/iss_01)'));
     assert.ok(!markdown.includes('Resolve'));
     assert.ok(markdown.includes('declined \\*\\*bold\\*\\*'));
     assert.ok(markdown.includes('command:frame?app/Jobs/ChargeCard.php:42'));
