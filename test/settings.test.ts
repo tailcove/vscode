@@ -5,15 +5,15 @@ import { readSettings } from '../src/settings';
 import { findSource, resolveSource } from '../src/sources';
 
 const SOURCES = [
-  { id: 'src_01', name: 'Checkout API', platform: 'laravel' },
-  { id: 'src_02', name: 'Web', platform: 'browser' },
+  { id: 'src_01', name: 'Checkout API', platform: 'laravel', environment: null, repository: null },
+  { id: 'src_02', name: 'Web', platform: 'browser', environment: null, repository: null },
 ];
 
 describe('readSettings', () => {
   it('uses the defaults for missing values', () => {
     assert.deepEqual(
       readSettings(() => undefined),
-      { apiUrl: 'https://tailcove.dev/api/v1', source: '', days: 7, refreshMinutes: 5, showInlineText: true, minOccurrences: 1 },
+      { apiUrl: 'https://tailcove.dev/api/v1', source: '', days: 7, refreshMinutes: 5, showInlineText: true, minOccurrences: 1, showProblems: true, showCodeLens: true, liveUpdates: true },
     );
   });
 
@@ -25,11 +25,14 @@ describe('readSettings', () => {
       refreshMinutes: 0,
       showInlineText: false,
       minOccurrences: 0.5,
+      showProblems: false,
+      showCodeLens: 'yes',
+      liveUpdates: false,
     };
 
     assert.deepEqual(
       readSettings((key) => values[key]),
-      { apiUrl: 'http://localhost/api/v1', source: 'src_01', days: 30, refreshMinutes: 1, showInlineText: false, minOccurrences: 1 },
+      { apiUrl: 'http://localhost/api/v1', source: 'src_01', days: 30, refreshMinutes: 1, showInlineText: false, minOccurrences: 1, showProblems: false, showCodeLens: true, liveUpdates: false },
     );
   });
 
@@ -62,8 +65,8 @@ describe('resolveSource', () => {
 
   it('prefers an exact id over a name', () => {
     const tricky = [
-      { id: 'src_a', name: 'src_b', platform: null },
-      { id: 'src_b', name: 'Real', platform: null },
+      { id: 'src_a', name: 'src_b', platform: null, environment: null, repository: null },
+      { id: 'src_b', name: 'Real', platform: null, environment: null, repository: null },
     ];
 
     assert.equal(findSource('src_b', tricky)?.name, 'Real');
