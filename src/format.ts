@@ -386,7 +386,7 @@ export function issueClipboardText(detail: IssueDetail, sourceName: string): str
     lines.push('Stack trace:', '```');
 
     for (const frame of detail.stack.slice(0, 30)) {
-      lines.push(`${frame.function ?? '(anonymous)'}  ${frame.path ?? frame.file ?? '?'}${frame.line !== null ? `:${frame.line}` : ''}`);
+      lines.push(`${frame.function ?? '(anonymous)'}  ${frame.path ?? frame.file ?? '?'}${frame.line !== null ? `:${frame.line}` : ''}`.replace(/\r?\n/g, ' ').replace(/```/g, "'''"));
     }
 
     lines.push('```');
