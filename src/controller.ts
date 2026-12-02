@@ -1,5 +1,8 @@
+import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { chatCommands, configSnippet, editorKind, editorLabel, fixPrompt, installLink, mcpUrl, mergeServerConfig } from './assistants';
 import { ApiError, TailcoveApi, errorMessage, type IgnoreMode, type IssueDetail, type Source } from './api';
 import { HotspotCache, NoticeGate, nextRefreshDelay, type CacheEntry, type RefreshOutcome } from './cache';
 import { abortableSleep, describeDeviceFlowEnd, waitForApproval } from './deviceFlow';
@@ -30,6 +33,7 @@ const HOVER_COMMANDS = [
   'tailcove.openIssue',
   'tailcove.showIssueLogs',
   'tailcove.copyIssueDetails',
+  'tailcove.fixWithAi',
   'tailcove.resolveIssue',
   'tailcove.ignoreIssue',
   'tailcove.openFrame',
@@ -156,6 +160,8 @@ export class Controller implements vscode.Disposable {
       vscode.commands.registerCommand('tailcove.openCodeLinks', () => this.runOpenCodeLinks()),
       vscode.commands.registerCommand('tailcove.showIssueLogs', (sourceId: unknown, issueId: unknown) => this.runShowIssueLogs(sourceId, issueId)),
       vscode.commands.registerCommand('tailcove.copyIssueDetails', (sourceId: unknown, issueId: unknown) => this.runCopyIssueDetails(sourceId, issueId)),
+      vscode.commands.registerCommand('tailcove.fixWithAi', (sourceId: unknown, issueId: unknown) => this.runFixWithAi(sourceId, issueId)),
+      vscode.commands.registerCommand('tailcove.connectAssistant', () => this.runConnectAssistant()),
       vscode.commands.registerCommand('tailcove.resolveIssue', (sourceId: unknown, issueId: unknown) => this.runChangeIssue('resolve', sourceId, issueId)),
       vscode.commands.registerCommand('tailcove.ignoreIssue', (sourceId: unknown, issueId: unknown) => this.runChangeIssue('ignore', sourceId, issueId)),
       vscode.window.onDidChangeActiveTextEditor(() => this.onEditorFocus()),
@@ -1264,6 +1270,7 @@ export class Controller implements vscode.Disposable {
       open: (url) => commandUri('tailcove.openIssue', [url]),
       logs: pair('tailcove.showIssueLogs'),
       copy: pair('tailcove.copyIssueDetails'),
+      fix: pair('tailcove.fixWithAi'),
       resolve: this.canWrite ? pair('tailcove.resolveIssue') : null,
       ignore: this.canWrite ? pair('tailcove.ignoreIssue') : null,
       frame: (path, line) => (isSafeRelativePath(path) ? commandUri('tailcove.openFrame', [path, line]) : null),
@@ -1387,6 +1394,112 @@ export class Controller implements vscode.Disposable {
     vscode.window.setStatusBarMessage('Tailcove: issue details copied', 3000);
   }
 
+  // ---- AI assistants ---------------------------------------------------------------------------------------------
+
+  /**
+   * Fix with AI: the issue, its latest message and stack trace go to the editor's chat as a task. The prompt is copied
+   * first, so it is there to paste in an editor whose chat command takes no text.
+   */
+  private async runFixWithAi(sourceArg: unknown, issueArg: unknown): Promise<void> {
+    let sourceId = sourceArg;
+    let issueId = issueArg;
+
+    if (sourceArg instanceof LineNode) {
+      sourceId = sourceArg.sourceId;
+      issueId = await this.pickIssue(sourceArg, 'fix');
+    }
+
+    if (!this.isShownSource(sourceId) || !isPublicId(issueId)) {
+      return;
+    }
+
+    const detail = await this.issueDetail(sourceId, issueId);
+
+    if (detail === null) {
+      vscode.window.showWarningMessage("Tailcove: couldn't load that issue's details.");
+
+      return;
+    }
+
+    const prompt = fixPrompt(detail, this.sourceName(sourceId));
+    const kind = editorKind(vscode.env.uriScheme, vscode.env.appName);
+    await vscode.env.clipboard.writeText(prompt);
+
+    const available = new Set(await vscode.commands.getCommands(true));
+    const command = chatCommands(kind).find((candidate) => available.has(candidate));
+
+    if (command === 'workbench.action.chat.open') {
+      try {
+        await vscode.commands.executeCommand(command, { query: prompt, isPartialQuery: true });
+
+        return;
+      } catch {
+        // An older chat that takes no query: fall through to "paste it".
+      }
+    } else if (command !== undefined) {
+      try {
+        await vscode.commands.executeCommand(command);
+      } catch {
+        // Opening the chat is a convenience; the prompt is on the clipboard either way.
+      }
+    }
+
+    vscode.window.showInformationMessage(
+      command === undefined
+        ? "Tailcove: the error and a request to fix it are copied. Paste them into your AI assistant's chat."
+        : `Tailcove: the error and a request to fix it are copied. Paste them into the chat (${process.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+V).`,
+    );
+  }
+
+  /**
+   * Connect AI Assistant: adds Tailcove's MCP server to this editor by its URL. VS Code and Cursor get their own install
+   * link (they ask to confirm); Windsurf's config file is updated after asking; anything else gets the snippet. The
+   * assistant signs in through the browser the first time it uses Tailcove, so no token is written anywhere.
+   */
+  private async runConnectAssistant(): Promise<void> {
+    const kind = editorKind(vscode.env.uriScheme, vscode.env.appName);
+    const url = mcpUrl(this.settings.apiUrl);
+    const link = installLink(kind, url);
+    const label = editorLabel(kind);
+
+    if (link !== null) {
+      const opened = await vscode.env.openExternal(vscode.Uri.parse(link, true));
+
+      if (opened) {
+        vscode.window.showInformationMessage(`Tailcove: confirm adding the server in ${label}. The first time its AI uses Tailcove, approve it in your browser.`);
+
+        return;
+      }
+    }
+
+    if (kind === 'windsurf') {
+      const file = path.join(os.homedir(), '.codeium', 'windsurf', 'mcp_config.json');
+      const update = 'Update the file';
+
+      if ((await vscode.window.showInformationMessage(`Tailcove: add the MCP server to ${file}? Everything else in it stays.`, { modal: true }, update)) !== update) {
+        return;
+      }
+
+      const existing = await fs.readFile(file, 'utf8').catch(() => '');
+      const merged = mergeServerConfig(existing, kind, url);
+
+      if (merged !== null) {
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, merged, 'utf8');
+        vscode.window.showInformationMessage('Tailcove: added. Refresh the MCP servers in Windsurf, then approve Tailcove in your browser when it asks.');
+
+        return;
+      }
+    }
+
+    await vscode.env.clipboard.writeText(configSnippet(kind, url));
+    const docs = 'Open the guide';
+
+    if ((await vscode.window.showInformationMessage(`Tailcove: the MCP server config is copied. Add it to ${label}'s MCP settings; the server is ${url}.`, docs)) === docs) {
+      await vscode.env.openExternal(vscode.Uri.parse('https://tailcove.dev/docs/mcp', true));
+    }
+  }
+
   // ---- resolving and ignoring -----------------------------------------------------------------------------------
 
   private async runChangeIssue(action: 'resolve' | 'ignore', sourceArg: unknown, issueArg: unknown): Promise<void> {
@@ -1478,7 +1591,7 @@ export class Controller implements vscode.Disposable {
     return 'the issue';
   }
 
-  private async pickIssue(node: LineNode, action: 'resolve' | 'ignore'): Promise<string | undefined> {
+  private async pickIssue(node: LineNode, action: 'resolve' | 'ignore' | 'fix'): Promise<string | undefined> {
     const issues = node.hotspot.issues;
 
     if (issues.length <= 1) {
@@ -1487,7 +1600,7 @@ export class Controller implements vscode.Disposable {
 
     const picked = await vscode.window.showQuickPick(
       issues.map((issue) => ({ label: truncate(issue.title, 100), description: countLabel(issue.occurrences, 'time', 'times'), id: issue.id })),
-      { title: action === 'resolve' ? 'Resolve which issue?' : 'Ignore which issue?' },
+      { title: action === 'resolve' ? 'Resolve which issue?' : action === 'ignore' ? 'Ignore which issue?' : 'Fix which issue?' },
     );
 
     return picked?.id;
@@ -1523,6 +1636,7 @@ export class Controller implements vscode.Disposable {
       items.push({ label: '$(unlock) Allow resolving from the editor', command: 'tailcove.allowWrite' });
     }
 
+    items.push({ label: '$(sparkle) Connect AI assistant', description: 'Claude, Copilot or Cursor chat can read your errors', command: 'tailcove.connectAssistant' });
     items.push({ label: '$(sign-out) Sign out', command: 'tailcove.signOut' });
 
     const picked = await vscode.window.showQuickPick(items, { title: 'Tailcove' });

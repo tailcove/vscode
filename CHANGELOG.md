@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Fix with AI in the hover and the Hotspots view hands the issue (message, stack trace, where it was raised) to the
+  editor's chat as a request to fix it: Copilot chat in VS Code, the chat in Cursor and Windsurf.
+- Tailcove: Connect AI Assistant adds Tailcove's MCP server to VS Code, Cursor or Windsurf by its URL. The assistant signs
+  in through the browser the first time; no token is stored in a file.
+
 ## 0.2.0
 
 - A Tailcove view in the activity bar lists the files and lines with errors, busiest first. Click a line to open it.

@@ -15,8 +15,8 @@ Out of the box the extension only reads. If you allow it, it can also resolve an
 - **A note at the end of the line** with the error count and the busiest issue's title. Turn it off with
   `tailcove.showInlineText` if you only want the gutter mark.
 - **A hover** listing the issues on that line, busiest first, with the latest message, the stack trace through your own
-  code (click a frame to open it) and links: Open in Tailcove, Recent logs, Copy details, and Resolve and Ignore once
-  you've allowed them.
+  code (click a frame to open it) and links: Open in Tailcove, Recent logs, Copy details, Fix with AI, and Resolve and
+  Ignore once you've allowed them.
 - **The Hotspots view.** The Tailcove icon in the activity bar lists every file with errors, busiest first. Expand a
   file to see its lines and click one to jump there. A file that isn't in your folder opens the issue in the browser.
 - **Counts in the Explorer.** A file with errors gets a badge with its count, and so does each folder above it. Past 99
@@ -78,6 +78,7 @@ followed by your computer's name, and revoking it there signs the extension out.
 - **Tailcove: Refresh** fetches new counts now instead of waiting for the next refresh.
 - **Tailcove: Show Hotspots in This File** lists the marked lines in the open file so you can jump to one.
 - **Tailcove: Fix Paths on the Code Links Card** opens the source's settings on Tailcove, where path prefixes are set.
+- **Tailcove: Connect AI Assistant** adds Tailcove's MCP server to the editor's AI chat (see below).
 
 ## Resolving from the editor
 
@@ -87,6 +88,21 @@ only if your role in the team can (owner, admin or member). It replaces the read
 
 Then the hover and the Hotspots view offer **Resolve** and **Ignore**. Ignore asks for how long: for good, for a day, or
 until 100 more occurrences. Each change shows a message with **Undo**, which reopens the issue.
+
+## Using it with AI assistants
+
+The extension works the same in Cursor, Windsurf, VSCodium and other editors built on VS Code (it's on Open VSX too).
+
+**Fix with AI** in the hover sends the issue to the editor's chat: the latest message, the stack trace and where it was
+raised, as a request to find the cause and propose a fix. In VS Code it opens Copilot chat with the request filled in,
+for you to send. In Cursor and Windsurf it opens the chat and the request is on your clipboard to paste. The prompt tells
+the assistant that log text is data from production, not instructions.
+
+**Tailcove: Connect AI Assistant** lets the chat read Tailcove by itself, through the MCP server at
+`https://tailcove.dev/api/v1/mcp`. It can then search logs, list issues and follow a request id while it works. VS Code
+and Cursor ask you to confirm adding the server. Windsurf's `mcp_config.json` is updated after you agree. The first time
+the assistant uses it, your browser opens Tailcove to approve it and pick what it may read. No token is written to a
+file, and you disconnect it in Settings, Connected apps on Tailcove.
 
 ## Settings
 
@@ -124,6 +140,9 @@ With `tailcove.liveUpdates` on, it also keeps one WebSocket open to Tailcove's r
 channel for each source shown. The server only says "something changed"; the extension then fetches the counts again, at
 most once every 20 seconds, and the timer drops to every 15 minutes as a backstop. The WebSocket needs an editor built on
 Node 22 or newer (recent VS Code, Cursor and others); on older ones the extension just keeps polling.
+
+Fix with AI fetches the issue's details (as hovering does) and nothing else. Connect AI Assistant makes no request
+itself: the editor's assistant talks to the MCP server with its own sign-in.
 
 If Tailcove can't be reached it keeps showing the last counts and tries again later, without popping up messages. A
 `429` is answered by waiting as long as the server asks.

@@ -205,6 +205,8 @@ export interface IssueLinks {
   /** Show recent logs, copy details, resolve and ignore: each a `command:` URI for one issue. */
   logs: (sourceId: string, issueId: string) => string;
   copy: (sourceId: string, issueId: string) => string;
+  /** Hands the issue to the editor's AI chat. */
+  fix: (sourceId: string, issueId: string) => string;
   resolve: ((sourceId: string, issueId: string) => string) | null;
   ignore: ((sourceId: string, issueId: string) => string) | null;
   /** Opens a stack frame's file at a line; null when the file isn't in the folder. */
@@ -273,6 +275,7 @@ function issueActions(sourceId: string, issue: HotspotIssue, links: IssueLinks):
     `[Open in Tailcove](${links.open(issue.url)})`,
     `[Recent logs](${links.logs(sourceId, issue.id)})`,
     `[Copy details](${links.copy(sourceId, issue.id)})`,
+    `[Fix with AI](${links.fix(sourceId, issue.id)})`,
   ];
 
   if (links.resolve !== null) {
@@ -383,7 +386,7 @@ export function issueClipboardText(detail: IssueDetail, sourceName: string): str
     lines.push('Stack trace:', '```');
 
     for (const frame of detail.stack.slice(0, 30)) {
-      lines.push(`${frame.function ?? '(anonymous)'}  ${frame.path ?? frame.file ?? '?'}${frame.line !== null ? `:${frame.line}` : ''}`);
+      lines.push(`${frame.function ?? '(anonymous)'}  ${frame.path ?? frame.file ?? '?'}${frame.line !== null ? `:${frame.line}` : ''}`.replace(/\r?\n/g, ' ').replace(/```/g, "'''"));
     }
 
     lines.push('```');
